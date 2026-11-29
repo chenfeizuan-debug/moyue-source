@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>墨阅书源生成器 · 30 天凭证自更新</title>
+<style>
+  :root{
+    --bg:#0f1216; --card:#161b22; --line:#232b36; --fg:#e6edf3; --dim:#8b949e;
+    --gold:#d4a24c; --ok:#3fb950; --bad:#f85149; --blue:#58a6ff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:28px 16px 64px;
+  }
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px;font-weight:600}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:22px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:18px 18px 20px;margin-bottom:16px;
+  }
+  .card h2{font-size:15px;margin:0 0 12px;font-weight:600;color:var(--gold)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{
+    font:inherit;font-size:14px;padding:9px 18px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#21262d;color:var(--fg);transition:.15s;
+  }
+  button:hover:not(:disabled){background:#2d333b;border-color:#3d444d}
+  button.primary{background:var(--gold);color:#161b22;border-color:var(--gold);font-weight:600}
+  button.primary:hover:not(:disabled){background:#e0b05c}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .stat{
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;
+    color:var(--dim);margin-top:14px;min-height:22px;white-space:pre-wrap;word-break:break-all;
+  }
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .blue{color:var(--blue)}
+  .bignum{font-size:34px;font-weight:700;letter-spacing:-1px;line-height:1.1}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin-top:12px}
+  .kv dt{color:var(--dim)}
+  .kv dd{margin:0;font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+  .warn{
+    background:#2a1f14;border:1px solid #5c3d1a;color:#e3b341;
+    padding:11px 14px;border-radius:9px;font-size:13px;margin-top:14px;
+  }
+  .steps{counter-reset:s;list-style:none;padding:0;margin:0;font-size:14px}
+  .steps li{
+    counter-increment:s;position:relative;padding:0 0 16px 34px;color:var(--dim);
+  }
+  .steps li::before{
+    content:counter(s);position:absolute;left:0;top:1px;
+    width:22px;height:22px;border-radius:50%;background:#21262d;border:1px solid var(--line);
+    color:var(--gold);font-size:12px;display:flex;align-items:center;justify-content:center;
+  }
+  .steps strong{color:var(--fg);display:block;margin-bottom:2px;font-weight:500}
+  code{
+    font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
+    background:#21262d;padding:2px 6px;border-radius:5px;color:#79c0ff;
+  }
+  pre{
+    background:#0d1117;border:1px solid var(--line);border-radius:9px;
+    padding:12px 14px;overflow:auto;font-size:12.5px;line-height:1.5;
+    font-family:ui-monospace,Consolas,monospace;color:#c9d1d9;margin:10px 0 0;
+  }
+  a{color:var(--blue)}
+  .foot{color:#5c6672;font-size:12px;text-align:center;margin-top:28px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>墨阅书源生成器</h1>
+  <div class="sub">凭证 30 天有效。到期或换设备时，打开本页点一次生成即可。</div>
+
+  <div class="card">
+    <h2>① 取当前凭证</h2>
+    <div class="row">
+      <button id="btnFetch" class="primary">获取凭证</button>
+      <a id="lnkRaw" href="#" target="_blank" rel="noopener" style="display:none">
+        <button type="button" class="ghost">查看接口原文</button>
+      </a>
+    </div>
+    <div id="statFetch" class="stat">点「获取凭证」开始</div>
+    <dl id="info" class="kv" style="display:none">
+      <dt>版本</dt><dd id="vVer">—</dd>
+      <dt>渠道</dt><dd id="vCh">—</dd>
+      <dt>签发</dt><dd id="vIat">—</dd>
+      <dt>到期</dt><dd id="vExp">—</dd>
+      <dt>剩余</dt><dd id="vLeft">—</dd>
+    </dl>
+    <div id="warnExp" class="warn" style="display:none"></div>
+  </div>
+
+  <div class="card">
+    <h2>② 生成并下载</h2>
+    <div class="row">
+      <button id="btnXbs" disabled>下载 .xbs（香色闺阁）</button>
+      <button id="btnJson" disabled>下载 .json（轻悦时光）</button>
+    </div>
+    <div id="statGen" class="stat">先取凭证</div>
+    <div class="warn">
+      <b>两个文件不能互换。</b><br>
+      .xbs → 香色闺阁 / StandarReader 2.56.1；.json → 轻悦时光 / 阅读 App。<br>
+      把 .xbs 导进轻悦会提示「未解析到书源」，那是格式不匹配，不是文件坏。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 导入怎么操作</h2>
+    <ol class="steps">
+      <li><strong>香色闺阁（iOS）</strong>
+        文件发到手机 → 用「文件」App 打开 → 选「用香色闺阁打开」→ 书源列表出现「墨阅㉘」。</li>
+      <li><strong>轻悦时光（桌面 / 安卓）</strong>
+        书源管理 → 导入 → 选 <code>墨阅㉘.json</code> → 列表出现「📖墨阅·免登录」。</li>
+      <li><strong>验证是否可用</strong>
+        搜「宿命之环」→ 应出现同名书；点进去目录应有 1195 章；随便点一章能读正文。</li>
+      <li><strong>到期了怎么办</strong>
+        重新打开本页 → 点「获取凭证」→ 点两个下载 → 覆盖旧文件重导一次。旧的不用先删。</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>部署到自己的 GitHub Pages</h2>
+    <pre>1. 新建仓库，勾选 Public
+2. 把这三个文件传上去：
+     index.html
+     sources.js
+     xbs-codec.js
+3. Settings → Pages → Source 选 "Deploy from a branch"
+   Branch 选 main，目录选 / (root) → Save
+4. 等 1 分钟，访问：
+     https://&lt;你的用户名&gt;.github.io/&lt;仓库名&gt;/</pre>
+    <div class="stat">页面自己在浏览器里取凭证并加密，不需要服务器、不需要 Actions、不存任何密钥。</div>
+  </div>
+
+  <div class="foot">
+    凭证由墨阅发布接口匿名签发，30 天有效。<br>
+    本源为公开书目索引聚合，非官方，内容版权归原权利人。
+  </div>
+</div>
+
+<script type="module">
+import { fetchCredential, daysLeft, buildXiangseSource, buildLegadoSource } from './sources.js';
+import { jsonToXbs } from './xbs-codec.js';
+
+const $ = (id) => document.getElementById(id);
+const PUBLISH = 'https://www.wuxie.qd.je/api/src/booksource?ch=release';
+
+let CRED = null;
+
+function fmt(d) {
+  if (!d) return '—';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ` +
+         `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+$('lnkRaw').href = PUBLISH;
+
+$('btnFetch').onclick = async () => {
+  const btn = $('btnFetch');
+  btn.disabled = true;
+  $('statFetch').className = 'stat';
+  $('statFetch').textContent = '正在请求发布接口…';
+  try {
+    CRED = await fetchCredential();
+    const left = daysLeft(CRED.expiresAt);
+    $('info').style.display = 'grid';
+    $('vVer').textContent = CRED.version || '—';
+    $('vCh').textContent = CRED.channel;
+    $('vIat').textContent = fmt(new Date(CRED.expiresAt.getTime() - 30 * 86400000));
+    $('vExp').textContent = fmt(CRED.expiresAt);
+    $('vLeft').textContent = left + ' 天';
+    $('vLeft').className = left > 10 ? 'ok' : (left > 3 ? '' : 'bad');
+
+    $('statFetch').className = 'stat ok';
+    $('statFetch').textContent = '✓ 取得凭证，长度 ' + CRED.token.length;
+
+    $('btnXbs').disabled = false;
+    $('btnJson').disabled = false;
+    $('statGen').textContent = '可以生成了';
+
+    if (left <= 5) {
+      $('warnExp').style.display = 'block';
+      $('warnExp').textContent = '这张凭证只剩 ' + left + ' 天，建议现在就重新生成一次。';
+    } else {
+      $('warnExp').style.display = 'none';
+    }
+    $('lnkRaw').style.display = 'inline-block';
+  } catch (e) {
+    $('statFetch').className = 'stat bad';
+    $('statFetch').textContent = '✗ 失败：' + e.message +
+      '\n（检查网络，或稍后重试；发布接口是匿名可访问的）';
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+function download(bytes, name) {
+  // iOS Safari 的下载指示条会被页面滚动挤掉，所以下载后把页面滚回顶部
+  const blob = new Blob([bytes], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.style.position = 'fixed';
+  a.style.left = '-9999px';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 8000);
+  window.scrollTo(0, 0);
+}
+
+$('btnXbs').onclick = () => {
+  if (!CRED) return;
+  try {
+    const hdr = {
+      'User-Agent': 'okhttp/4.12.0',
+      'X-MY-SRC': CRED.token,
+      'X-MY-SRC-CH': CRED.channel,
+      'Accept': 'application/json',
+    };
+    const obj = buildXiangseSource(hdr);
+    const bytes = jsonToXbs(obj);
+    download(bytes, '墨阅㉘.xbs');
+    $('statGen').className = 'stat ok';
+    $('statGen').textContent = '✓ 墨阅㉘.xbs 已生成（' + bytes.length + ' 字节）';
+  } catch (e) {
+    $('statGen').className = 'stat bad';
+    $('statGen').textContent = '✗ 生成 .xbs 失败：' + e.message;
+  }
+};
+
+$('btnJson').onclick = () => {
+  if (!CRED) return;
+  try {
+    const hdr = {
+      'User-Agent': 'okhttp/4.12.0',
+      'X-MY-SRC': CRED.token,
+      'X-MY-SRC-CH': CRED.channel,
+      'Accept': 'application/json',
+    };
+    const arr = buildLegadoSource(hdr);
+    const txt = JSON.stringify(arr, null, 1);
+    const bytes = new TextEncoder().encode(txt);
+    download(bytes, '墨阅㉘.json');
+    $('statGen').className = 'stat ok';
+    $('statGen').textContent = '✓ 墨阅㉘.json 已生成（' + bytes.length + ' 字节）';
+  } catch (e) {
+    $('statGen').className = 'stat bad';
+    $('statGen').textContent = '✗ 生成 .json 失败：' + e.message;
+  }
+};
+</script>
+</body>
+</html>
